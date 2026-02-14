@@ -7,7 +7,10 @@ const state = {
     work: localStorage.getItem('work_station'),
     homeCoords: JSON.parse(localStorage.getItem('home_coords')) || { lat: 47.3769, lon: 8.5417 },
     workCoords: JSON.parse(localStorage.getItem('work_coords')) || null,
-    currentView: 'dashboard'
+    currentView: 'dashboard',
+    selectedConnectionIndex: null,
+    lastTransitData: null,
+    weatherData: { home: null, work: null }
 };
 
 const dom = {
@@ -207,7 +210,9 @@ async function refreshData() {
             fetchTransit()
         ]);
 
-        updateUI(weatherHome, weatherWork, transit);
+        state.weatherData = { home: weatherHome, work: weatherWork };
+        state.lastTransitData = transit;
+        updateUI();
     } catch (error) {
         console.error(error);
         dom.recommendation.innerHTML = `<p>Error loading data. Check your connection.</p>`;
@@ -225,13 +230,19 @@ async function fetchWeather(coords) {
 
 async function fetchTransit() {
     // transport.opendata.ch for SBB connections
-    const url = `https://transport.opendata.ch/v1/connections?from=${encodeURIComponent(state.home)}&to=${encodeURIComponent(state.work)}&limit=3`;
+    const url = `https://transport.opendata.ch/v1/connections?from=${encodeURIComponent(state.home)}&to=${encodeURIComponent(state.work)}&limit=6`;
     const res = await fetch(url);
     const data = await res.json();
     return data;
 }
 
-function updateUI(weatherHome, weatherWork, transit) {
+function updateUI() {
+    const transit = state.lastTransitData;
+    const weatherHome = state.weatherData.home;
+    const weatherWork = state.weatherData.work;
+
+    if (!transit) return;
+
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -250,8 +261,28 @@ function updateUI(weatherHome, weatherWork, transit) {
         };
     }
 
+    function parseDuration(d) {
+        // Format: 00d00:05:00
+        const matches = d.match(/(\d+)d(\d+):(\d+):(\d+)/);
+        if (!matches) return 0;
+        const days = parseInt(matches[1]);
+        const hours = parseInt(matches[2]);
+        const minutes = parseInt(matches[3]);
+        return days * 1440 + hours * 60 + minutes;
+    }
+
     const homeData = getPrecipData(weatherHome);
     const workData = getPrecipData(weatherWork);
+
+    function parseDuration(d) {
+        // Format: 00d00:05:00
+        const matches = d.match(/(\d+)d(\d+):(\d+):(\d+)/);
+        if (!matches) return 0;
+        const days = parseInt(matches[1]);
+        const hours = parseInt(matches[2]);
+        const minutes = parseInt(matches[3]);
+        return days * 1440 + hours * 60 + minutes;
+    }
 
     function renderWeatherBreakdown(data, label) {
         if (!data) return '';
@@ -283,21 +314,99 @@ function updateUI(weatherHome, weatherWork, transit) {
     `;
 
     // Transit Logic
-    const connection = transit.connections[0];
-    if (connection) {
+    if (state.selectedConnectionIndex === null) {
+        // Find fastest
+        const durations = transit.connections.map(c => parseDuration(c.duration));
+        const minDuration = Math.min(...durations);
+
+        // List View
+        dom.transitInfo.innerHTML = `
+            <div class="transit-list">
+                ${transit.connections.map((conn, index) => {
+            const durationInMin = durations[index];
+            const isSlow = durationInMin > minDuration * 1.4;
+            const dep = new Date(conn.from.departure).toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' });
+            const arr = new Date(conn.to.arrival).toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' });
+            const duration = conn.duration.replace('00d', '').slice(0, 5);
+            return `
+                        <div class="connection-item ${isSlow ? 'is-slow' : ''}" data-index="${index}">
+                            <div class="connection-main">
+                                <span class="connection-time">${dep} → ${arr}</span>
+                                <span class="connection-duration">${duration}</span>
+                            </div>
+                            ${!isSlow ? `
+                                <div class="connection-meta">
+                                    ${conn.sections.map(s => s.journey ? `<span class="mini-badge">${s.journey.category}${s.journey.number}</span>` : '').join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+        }).join('')}
+            </div>
+        `;
+
+        dom.transitInfo.querySelectorAll('.connection-item').forEach(item => {
+            item.addEventListener('click', () => {
+                state.selectedConnectionIndex = parseInt(item.dataset.index);
+                updateUI();
+            });
+        });
+    } else {
+        // Detail View
+        const connection = transit.connections[state.selectedConnectionIndex];
         const depTime = new Date(connection.from.departure);
         const depStr = depTime.toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' });
         const arrTime = new Date(connection.to.arrival);
         const arrStr = arrTime.toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' });
+
+        let segmentsHtml = '';
+        if (connection.sections) {
+            segmentsHtml = `
+                <div class="transit-breakdown">
+                    ${connection.sections.map(section => {
+                if (!section.journey) {
+                    return `
+                                <div class="transit-segment walk">
+                                    <div class="segment-icon">🚶</div>
+                                    <div class="segment-info">Walk</div>
+                                </div>
+                            `;
+                }
+                const cat = section.journey.category;
+                const line = section.journey.number;
+                const dep = new Date(section.departure.departure).toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' });
+                const arr = new Date(section.arrival.arrival).toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' });
+                return `
+                            <div class="transit-segment">
+                                <div class="segment-icon category-${cat.toLowerCase()}">${cat}${line}</div>
+                                <div class="segment-info">
+                                    <div class="segment-times">${dep} - ${arr}</div>
+                                    <div class="segment-station">${section.departure.station.name}</div>
+                                </div>
+                            </div>
+                        `;
+            }).join('')}
+                </div>
+            `;
+        }
+
         dom.transitInfo.innerHTML = `
-            <div style="font-size: 1.5rem; font-weight: 700;">${depStr} → ${arrStr}</div>
-            <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 5px;">
+            <button id="back-to-list" class="back-btn">← Back to connections</button>
+            <div style="font-size: 1.5rem; font-weight: 700; margin-bottom: 15px;">${depStr} → ${arrStr}</div>
+            ${segmentsHtml}
+            <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 15px;">
                 ${connection.from.station.name} <br> to ${connection.to.station.name}
             </div>
         `;
+
+        document.getElementById('back-to-list').addEventListener('click', () => {
+            state.selectedConnectionIndex = null;
+            updateUI();
+        });
     }
 
-    // Recommendation Logic (consider both locations)
+    // Recommendation Logic (using first connection for general recs)
+    const firstConn = transit.connections[0];
     const isRainingHome = homeData ? homeData.precip.some(val => val > 0) : false;
     const probHome = homeData ? homeData.prob[0] : 0;
     const isRainingWork = workData ? workData.precip.some(val => val > 0) : false;
@@ -311,7 +420,7 @@ function updateUI(weatherHome, weatherWork, transit) {
         recIcon = "🚊";
         recText = "Take Public Transit";
         const rainLoc = (isRainingHome || probHome > 30) ? "your start" : "your destination";
-        recSub = `It looks like rain at ${rainLoc}. The next SBB connection from ${state.home} is at ${new Date(connection.from.departure).toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' })}.`;
+        recSub = `It looks like rain at ${rainLoc}. The next SBB connection from ${state.home} is at ${new Date(firstConn.from.departure).toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit' })}.`;
     } else {
         recIcon = "🚲";
         recText = "Perfect for Cycling";
