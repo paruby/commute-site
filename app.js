@@ -19,7 +19,9 @@ const dom = {
     navBtns: document.querySelectorAll('.nav-btn'),
     weatherInfo: document.getElementById('weather-info'),
     transitInfo: document.getElementById('transit-info'),
-    recommendation: document.getElementById('recommendation-card')
+    recommendation: document.getElementById('recommendation-card'),
+    homeSuggestions: document.getElementById('home-suggestions'),
+    workSuggestions: document.getElementById('work-suggestions')
 };
 
 // --- Initialization ---
@@ -34,12 +36,73 @@ function init() {
         showView('dashboard');
         refreshData();
     }
+    setupAutocomplete();
 }
 
 function updateDate() {
     const now = new Date();
     const options = { weekday: 'long', day: 'numeric', month: 'long' };
     dom.dateDisplay.textContent = now.toLocaleDateString('en-CH', options);
+}
+
+function setupAutocomplete() {
+    const setup = (input, container) => {
+        let debounceTimer;
+
+        input.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            const query = input.value.trim();
+
+            if (query.length < 2) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            debounceTimer = setTimeout(async () => {
+                try {
+                    const url = `https://transport.opendata.ch/v1/locations?query=${encodeURIComponent(query)}&type=station`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    renderSuggestions(data.stations, container, input);
+                } catch (error) {
+                    console.error('Autocomplete error:', error);
+                }
+            }, 300);
+        });
+
+        // Close on click outside
+        document.addEventListener('click', (e) => {
+            if (!container.contains(e.target) && e.target !== input) {
+                container.classList.add('hidden');
+            }
+        });
+    };
+
+    setup(dom.homeInput, dom.homeSuggestions);
+    setup(dom.workInput, dom.workSuggestions);
+}
+
+function renderSuggestions(stations, container, input) {
+    if (!stations || stations.length === 0) {
+        container.classList.add('hidden');
+        return;
+    }
+
+    container.innerHTML = stations.map(station => `
+        <div class="suggestion-item" data-name="${station.name}">
+            <span class="station-name">${station.name}</span>
+            <span class="station-meta">${station.type ? (station.type === 'station' ? 'Station' : station.type) : 'Stop'}</span>
+        </div>
+    `).join('');
+
+    container.classList.remove('hidden');
+
+    container.querySelectorAll('.suggestion-item').forEach(item => {
+        item.addEventListener('click', () => {
+            input.value = item.dataset.name;
+            container.classList.add('hidden');
+        });
+    });
 }
 
 function registerServiceWorker() {

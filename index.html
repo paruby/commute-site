@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Zurich Commute Planner</title>
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
@@ -14,6 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
 </head>
+
 <body>
     <div id="app">
         <header>
@@ -29,11 +32,18 @@
                     <p>Tell us your commute to get started.</p>
                     <div class="input-group">
                         <label for="home-station">Home Station</label>
-                        <input type="text" id="home-station" placeholder="e.g. Zurich Enge">
+                        <div class="autocomplete-container">
+                            <input type="text" id="home-station" placeholder="e.g. Zurich Enge" autocomplete="off">
+                            <div id="home-suggestions" class="suggestions-list hidden"></div>
+                        </div>
                     </div>
                     <div class="input-group">
                         <label for="work-station">Work Station</label>
-                        <input type="text" id="work-station" placeholder="e.g. Zurich Altstetten">
+                        <div class="autocomplete-container">
+                            <input type="text" id="work-station" placeholder="e.g. Zurich Altstetten"
+                                autocomplete="off">
+                            <div id="work-suggestions" class="suggestions-list hidden"></div>
+                        </div>
                     </div>
                     <button id="save-settings" class="primary-btn">Let's Go</button>
                 </div>
@@ -71,4 +81,5 @@
     </div>
     <script src="app.js"></script>
 </body>
+
 </html>
