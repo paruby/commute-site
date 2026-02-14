@@ -88,8 +88,18 @@ main {
 
 .stats-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 15px;
+}
+
+@media (min-width: 480px) {
+    .stats-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .weather-stats {
+        grid-column: span 2;
+    }
 }
 
 .stat-item h3 {
@@ -197,11 +207,30 @@ input[type="text"]:focus {
 }
 
 /* Weather Breakdown */
+.weather-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.weather-location-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.location-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--accent-color);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
 .weather-breakdown {
     display: flex;
     justify-content: space-between;
     gap: 5px;
-    margin-top: 5px;
 }
 
 .breakdown-item {
@@ -221,14 +250,20 @@ input[type="text"]:focus {
 }
 
 .breakdown-prob {
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--accent-color);
 }
 
 .breakdown-amt {
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     color: var(--text-secondary);
+}
+
+@media (max-width: 400px) {
+    .weather-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 @keyframes spin {
@@ -236,6 +271,7 @@ input[type="text"]:focus {
         transform: rotate(360deg);
     }
 }
+
 /* Autocomplete Suggestions */
 .autocomplete-container {
     position: relative;
@@ -271,7 +307,8 @@ input[type="text"]:focus {
     border-bottom: none;
 }
 
-.suggestion-item:hover, .suggestion-item:active {
+.suggestion-item:hover,
+.suggestion-item:active {
     background: rgba(56, 189, 248, 0.1);
 }
 
