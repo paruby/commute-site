@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Zurich Commute Planner</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Commute">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1 class="premium-title">Commute Planner</h1>
+            <p id="date-display"></p>
+        </header>
+
+        <main id="main-content">
+            <!-- Onboarding View -->
+            <section id="onboarding" class="view hidden">
+                <div class="glass-card">
+                    <h2>Welcome to Zurich</h2>
+                    <p>Tell us your commute to get started.</p>
+                    <div class="input-group">
+                        <label for="home-station">Home Station</label>
+                        <input type="text" id="home-station" placeholder="e.g. Zurich Enge">
+                    </div>
+                    <div class="input-group">
+                        <label for="work-station">Work Station</label>
+                        <input type="text" id="work-station" placeholder="e.g. Zurich Altstetten">
+                    </div>
+                    <button id="save-settings" class="primary-btn">Let's Go</button>
+                </div>
+            </section>
+
+            <!-- Dashboard View -->
+            <section id="dashboard" class="view hidden">
+                <div id="recommendation-card" class="glass-card main-recommendation">
+                    <div class="loader"></div>
+                    <p>Analyzing your commute...</p>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="glass-card stat-item weather-stats">
+                        <h3>Weather</h3>
+                        <div id="weather-info">--</div>
+                    </div>
+                    <div class="glass-card stat-item transit-stats">
+                        <h3>Transit</h3>
+                        <div id="transit-info">--</div>
+                    </div>
+                </div>
+
+                <div id="radar-container" class="glass-card radar-card">
+                    <h3>Weather Radar</h3>
+                    <div id="radar-view">Coming soon...</div>
+                </div>
+            </section>
+        </main>
+
+        <nav class="bottom-nav">
+            <button class="nav-btn active" data-view="dashboard">Home</button>
+            <button class="nav-btn" data-view="onboarding">Settings</button>
+        </nav>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
