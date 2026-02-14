@@ -5,6 +5,7 @@
 const state = {
     home: localStorage.getItem('home_station'),
     work: localStorage.getItem('work_station'),
+    homeCoords: JSON.parse(localStorage.getItem('home_coords')) || { lat: 47.3769, lon: 8.5417 },
     currentView: 'dashboard'
 };
 
@@ -65,17 +66,43 @@ function showView(viewName) {
 
 // --- Event Listeners ---
 
-dom.saveBtn.addEventListener('click', () => {
+dom.saveBtn.addEventListener('click', async () => {
     const home = dom.homeInput.value.trim();
     const work = dom.workInput.value.trim();
 
     if (home && work) {
-        localStorage.setItem('home_station', home);
-        localStorage.setItem('work_station', work);
-        state.home = home;
-        state.work = work;
-        showView('dashboard');
-        refreshData();
+        dom.saveBtn.disabled = true;
+        dom.saveBtn.textContent = 'Searching stations...';
+
+        try {
+            // Fetch coordinates for home station
+            const locUrl = `https://transport.opendata.ch/v1/locations?query=${encodeURIComponent(home)}`;
+            const locRes = await fetch(locUrl);
+            const locData = await locRes.json();
+            const station = locData.stations[0];
+
+            if (station && station.coordinate) {
+                const coords = {
+                    lat: station.coordinate.x,
+                    lon: station.coordinate.y
+                };
+                localStorage.setItem('home_coords', JSON.stringify(coords));
+                state.homeCoords = coords;
+            }
+
+            localStorage.setItem('home_station', home);
+            localStorage.setItem('work_station', work);
+            state.home = home;
+            state.work = work;
+            showView('dashboard');
+            refreshData();
+        } catch (error) {
+            console.error('Error saving stations:', error);
+            alert('Could not find station. Please try again.');
+        } finally {
+            dom.saveBtn.disabled = false;
+            dom.saveBtn.textContent = "Let's Go";
+        }
     } else {
         alert('Please enter both stations');
     }
@@ -107,8 +134,8 @@ async function refreshData() {
 
 async function fetchWeather() {
     // Open-Meteo with ICON-CH (MeteoSuisse model)
-    // Zurich Coords: 47.3769, 8.5417
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=47.3769&longitude=8.5417&hourly=precipitation_probability,precipitation&models=icon_seamless&forecast_days=1`;
+    const { lat, lon } = state.homeCoords;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=precipitation_probability,precipitation&models=icon_seamless&forecast_days=2&timezone=auto`;
     const res = await fetch(url);
     const data = await res.json();
     return data;
@@ -123,21 +150,34 @@ async function fetchTransit() {
 }
 
 function updateUI(weather, transit) {
-    // Weather Logic
-    const nextThreeHoursPrecip = weather.hourly.precipitation.slice(0, 3);
-    const nextThreeHoursProb = weather.hourly.precipitation_probability.slice(0, 3);
-    const rainProb = nextThreeHoursProb[0];
+    // Weather Logic: Find current hour index
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hour = String(now.getHours()).padStart(2, '0');
+    const currentHourStr = `${year}-${month}-${day}T${hour}:00`;
+
+    const currentIndex = weather.hourly.time.indexOf(currentHourStr);
+    const startIndex = currentIndex !== -1 ? currentIndex : 0;
+
+    const nextThreeHoursPrecip = weather.hourly.precipitation.slice(startIndex, startIndex + 3);
+    const nextThreeHoursProb = weather.hourly.precipitation_probability.slice(startIndex, startIndex + 3);
+    const rainProb = nextThreeHoursProb[0] || 0;
     const isRaining = nextThreeHoursPrecip.some(val => val > 0);
 
     // Create breakdown HTML
     let breakdownHtml = '<div class="weather-breakdown">';
     for (let i = 0; i < 3; i++) {
-        const hour = i === 0 ? "Now" : `+${i}h`;
+        const timeStr = weather.hourly.time[startIndex + i];
+        const date = new Date(timeStr);
+        const hourLabel = date.toLocaleTimeString('en-CH', { hour: '2-digit', minute: '2-digit', hour12: false });
+
         const p = nextThreeHoursProb[i];
         const amt = nextThreeHoursPrecip[i];
         breakdownHtml += `
             <div class="breakdown-item">
-                <span class="breakdown-time">${hour}</span>
+                <span class="breakdown-time">${hourLabel}</span>
                 <span class="breakdown-prob">${p}%</span>
                 <span class="breakdown-amt">${amt}mm</span>
             </div>
